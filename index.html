@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ジャストストップ・タイマー | ソロ & 学級レク大会対応</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --border: #334155;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Meiryo", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      touch-action: manipulation;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Banner Telop */
+    #telop-banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(15, 23, 42, 0.95);
+      border: 4px solid var(--warning);
+      color: #fff;
+      padding: 24px 48px;
+      border-radius: 24px;
+      font-size: clamp(1.8rem, 5vw, 3.8rem);
+      font-weight: 900;
+      text-align: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      white-space: pre-line;
+    }
+
+    #telop-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Header */
+    header {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #38bdf8, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .play-type-switch {
+      display: flex;
+      background: #0f172a;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+
+    .play-type-btn {
+      padding: 8px 16px;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+    }
+
+    .play-type-btn.active-solo {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .play-type-btn.active-tournament {
+      background: linear-gradient(90deg, #a855f7, #ec4899);
+      color: #fff;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      transition: transform 0.1s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    button:active {
+      transform: scale(0.95);
+    }
+
+    .btn {
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-success { background: var(--success); color: #0f172a; border-color: var(--success); }
+    .btn-warning { background: var(--warning); color: #0f172a; border-color: var(--warning); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-purple { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .btn-sound-on { background: #10b981; color: #0f172a; border-color: #10b981; }
+
+    /* Main Layout */
+    main {
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 18px;
+    }
+
+    @media (max-width: 1024px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Game Stage */
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 540px;
+    }
+
+    .control-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .control-group label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    select, input[type="number"], input[type="text"], textarea {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Challenger Display */
+    .challenger-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .current-player-badge {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 2px solid var(--accent);
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+    }
+
+    .target-display {
+      text-align: center;
+    }
+
+    .target-label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .target-time {
+      font-size: 2.1rem;
+      font-weight: 900;
+      color: var(--warning);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Timer (Touch Target) */
+    .timer-wrapper {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 12px;
+      background: #0f172a;
+      border-radius: 24px;
+      border: 3px solid var(--border);
+      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .timer-wrapper.running {
+      border-color: var(--accent);
+      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 30px rgba(56, 189, 248, 0.28);
+    }
+
+    .timer-wrapper.blind-active {
+      border-color: var(--purple);
+      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 34px rgba(168, 85, 247, 0.45);
+    }
+
+    #timer-display {
+      font-family: "Courier New", Consolas, monospace;
+      font-size: clamp(4.2rem, 13vw, 8.8rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      text-shadow: 0 0 25px rgba(56, 189, 248, 0.4);
+      pointer-events: none;
+    }
+
+    #mode-indicator {
+      margin-top: 12px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    .touch-hint {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* Result Banner */
+    #result-box {
+      width: 100%;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px dashed var(--border);
+      gap: 4px;
+    }
+
+    #result-rank {
+      font-size: 1.65rem;
+      font-weight: 900;
+    }
+
+    #result-title-badge {
+      display: none;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    }
+
+    #result-diff {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* Action Button */
+    .main-action-btn {
+      width: 100%;
+      max-width: 540px;
+      padding: 22px;
+      font-size: 1.9rem;
+      font-weight: 900;
+      border-radius: 20px;
+      letter-spacing: 0.08em;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+
+    .hint-text {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* Telop Bar */
+    .telop-controls {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .telop-btn {
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    /* Sidebar / Ranking */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ranking-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ranking-header h2 {
+      font-size: 1.2rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ranking-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .ranking-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+
+    .ranking-item.top-1 {
+      border-color: #fbbf24;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), #0f172a);
+    }
+    .ranking-item.top-2 {
+      border-color: #cbd5e1;
+      background: linear-gradient(90deg, rgba(203, 213, 225, 0.12), #0f172a);
+    }
+    .ranking-item.top-3 {
+      border-color: #d97706;
+      background: linear-gradient(90deg, rgba(217, 119, 6, 0.12), #0f172a);
+    }
+
+    .rank-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.9rem;
+      background: var(--bg-secondary);
+      flex-shrink: 0;
+    }
+
+    .top-1 .rank-badge { background: #fbbf24; color: #0f172a; }
+    .top-2 .rank-badge { background: #cbd5e1; color: #0f172a; }
+    .top-3 .rank-badge { background: #d97706; color: #fff; }
+
+    .rank-info { flex: 1; min-width: 0; }
+    .rank-name {
+      font-weight: 800;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rank-title-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-top: 2px;
+    }
+    .rank-meta {
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .rank-score { text-align: right; font-family: "Courier New", monospace; }
+    .rank-diff { font-size: 1rem; font-weight: 900; color: var(--accent); }
+    .rank-time { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .delete-item-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 8px;
+      font-size: 0.85rem;
+      border-radius: 6px;
+    }
+    .delete-item-btn:hover { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-body {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
+    }
+    .player-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .player-input-row span { font-size: 0.85rem; font-weight: 800; color: var(--accent); min-width: 34px; }
+    .player-input-row input { width: 100%; padding: 4px 6px; font-size: 0.85rem; border: none; background: transparent; }
+
+    /* Ceremony */
+    .podium {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 14px;
+      min-height: 240px;
+      padding-top: 20px;
+    }
+    .podium-step { display: flex; flex-direction: column; align-items: center; text-align: center; width: 140px; }
+    .podium-name { font-weight: 900; font-size: 1rem; margin-bottom: 2px; word-break: break-word; }
+    .podium-title { font-size: 0.72rem; color: #fbbf24; font-weight: 800; margin-bottom: 4px; }
+    .podium-diff { font-size: 0.85rem; color: var(--accent); font-family: monospace; margin-bottom: 8px; }
+    .podium-bar {
+      width: 100%;
+      border-radius: 12px 12px 0 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 12px;
+      font-size: 2rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .podium-1 .podium-bar { height: 150px; background: linear-gradient(180deg, #fde047, #f59e0b); }
+    .podium-2 .podium-bar { height: 110px; background: linear-gradient(180deg, #f1f5f9, #94a3b8); }
+    .podium-3 .podium-bar { height: 80px; background: linear-gradient(180deg, #fdba74, #b45309); }
+  </style>
+</head>
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+  <div id="telop-banner"></div>
+
+  <header>
+    <div class="logo">⏱️ ジャストストップ・タイマー</div>
+
+    <!-- ソロ / 大会 モード切替 -->
+    <div class="play-type-switch">
+      <button id="mode-solo-btn" class="play-type-btn active-solo">👤 ソロプレイ</button>
+      <button id="mode-tournament-btn" class="play-type-btn">🏆 大会モード (ブラインド)</button>
+    </div>
+
+    <div class="header-actions">
+      <button id="sound-toggle-btn" class="btn" title="効果音のON/OFF切り替え">🔇 音: OFF</button>
+      <button id="open-players-btn" class="btn">👥 挑戦者設定</button>
+      <button id="export-btn" class="btn">💾 保存</button>
+      <button id="import-btn" class="btn">📂 読込</button>
+      <input type="file" id="import-file-input" accept=".json" style="display:none;" />
+      <button id="ceremony-btn" class="btn btn-warning">🏆 表彰式</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Game Stage -->
+    <section class="card stage-card">
+      <!-- Top Controls -->
+      <div class="control-bar">
+        <!-- 大会用コントローラー -->
+        <div class="control-group" id="tournament-controls" style="display:none;">
+          <label for="challenger-type">区分:</label>
+          <select id="challenger-type">
+            <option value="number">出席番号 (1〜40番)</option>
+            <option value="group">班対抗</option>
+          </select>
+
+          <label for="player-select">挑戦者:</label>
+          <select id="player-select"></select>
+
+          <button id="roulette-btn" class="btn btn-purple" title="ランダムに次の挑戦者を指名">🎲 ルーレット</button>
+        </div>
+
+        <!-- ソロ用コントローラー -->
+        <div class="control-group" id="solo-controls">
+          <label for="solo-name-input">プレイヤー名:</label>
+          <input type="text" id="solo-name-input" placeholder="自分" style="width:140px;" />
+        </div>
+
+        <!-- 共通コントローラー -->
+        <div class="control-group">
+          <label for="target-preset">目標:</label>
+          <select id="target-preset">
+            <option value="5">5.00秒</option>
+            <option value="7">7.00秒</option>
+            <option value="10" selected>10.00秒</option>
+            <option value="15">15.00秒</option>
+            <option value="20">20.00秒</option>
+            <option value="custom">カスタム</option>
+          </select>
+          <input type="number" id="custom-target" value="10" min="1" max="120" step="0.5" style="width:76px; display:none;" />
+
+          <label for="game-mode">演出:</label>
+          <select id="game-mode">
+            <option value="normal">ノーマル（常時表示）</option>
+            <option value="blind" selected>ブラインド（途中で消える）</option>
+            <option value="fake">フェイク（数字が暴走）</option>
+            <option value="pressure">プレッシャー（心拍演出）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Current Challenger & Target -->
+      <div class="challenger-box">
+        <div class="current-player-badge" id="current-player-badge">
+          🎯 <span id="current-player-name">ソロプレイヤー</span>
+        </div>
+        <div class="target-display">
+          <div class="target-label">TARGET TIME</div>
+          <div class="target-time" id="target-time-display">10.00 秒</div>
+        </div>
+      </div>
+
+      <!-- Timer (Touch Area) -->
+      <div class="timer-wrapper" id="timer-wrapper" role="button" tabindex="0" aria-label="タイマータップ操作">
+        <div id="timer-display">0.00</div>
+        <div id="mode-indicator">ブラインドモード（途中で非表示！）</div>
+        <div class="touch-hint">👆 ここをタップ / クリックしてもスタート・ストップできます</div>
+      </div>
+
+      <!-- Result Box -->
+      <div id="result-box">
+        <div id="result-rank">準備OK！画面タップ or スペースキーで開始</div>
+        <div id="result-title-badge">称号: なし</div>
+        <div id="result-diff"></div>
+      </div>
+
+      <!-- Main Action Button -->
+      <button id="action-btn" class="btn-primary main-action-btn">スタート</button>
+      <div class="hint-text">Chromebookタッチ対応 / キーボード: <b>Space</b> ・ <b>Enter</b> でも操作OK</div>
+
+      <!-- Telop Controls -->
+      <div class="telop-controls">
+        <button class="telop-btn" data-telop="会場シーンと静かに…！">🤫 静かに…</button>
+        <button class="telop-btn" data-telop="神ワザ出たーー！！">🔥 神ワザ！</button>
+        <button class="telop-btn" data-telop="うわああ！惜しい！！">😭 惜しい！</button>
+        <button class="telop-btn" data-telop="大逆転の予感…！">⚡ 大逆転</button>
+        <button class="telop-btn" data-telop="先生のお手本タイム！">👨‍🏫 先生参戦</button>
+      </div>
+    </section>
+
+    <!-- Sidebar Ranking -->
+    <aside class="card sidebar">
+      <div class="ranking-header">
+        <h2 id="ranking-heading">🏆 ソロ記録・ランキング</h2>
+        <button id="clear-records-btn" class="btn" style="font-size:0.75rem; padding:4px 8px;">全消去</button>
+      </div>
+      <div style="font-size:0.8rem; color:var(--text-secondary);">
+        ※誤差が少ない順に表示（同率は記録順）
+      </div>
+      <ul class="ranking-list" id="ranking-list">
+        <li style="color:var(--text-secondary); text-align:center; padding:24px;">まだ記録がありません</li>
+      </ul>
+    </aside>
+  </main>
+
+  <!-- Modal: Players / Nicknames -->
+  <div class="modal-overlay" id="players-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>👥 挑戦者・ニックネーム設定</h3>
+        <button class="btn" id="close-players-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <label for="group-count-input" style="font-weight:700;">班の数:</label>
+          <input type="number" id="group-count-input" min="2" max="15" value="6" style="width:70px;" />
+          <button id="bulk-toggle-btn" class="btn" style="font-size:0.8rem;">一括入力欄を開く</button>
+        </div>
+
+        <div id="bulk-input-area" style="display:none; flex-direction:column; gap:8px; background:#0f172a; padding:12px; border-radius:10px; border:1px solid var(--border);">
+          <div style="font-size:0.8rem; color:var(--text-secondary);">改行区切りで1番〜40番のニックネームを一括貼り付けできます：</div>
+          <textarea id="bulk-textarea" rows="5" placeholder="例：&#10;たろう&#10;はなこ&#10;けんた"></textarea>
+          <button id="apply-bulk-btn" class="btn btn-primary" style="align-self:flex-end;">一括反映する</button>
+        </div>
+
+        <div>
+          <h4 style="margin-bottom:8px; color:var(--accent);">出席番号 1〜40番 ニックネーム</h4>
+          <div class="player-grid" id="number-inputs-grid"></div>
+        </div>
+
+        <div>
+          <h4 style="margin-bottom:8px; color:var(--warning);">班名・ニックネーム</h4>
+          <div class="player-grid" id="group-inputs-grid"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="save-players-btn" class="btn btn-success">保存して閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ceremony -->
+  <div class="modal-overlay" id="ceremony-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🏆 表彰式 - TOP 3</h3>
+        <button class="btn" id="close-ceremony-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="podium" id="podium-container"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="ceremony-confetti-btn" class="btn btn-warning">🎉 紙吹雪を飛ばす</button>
+        <button id="close-ceremony-btn-2" class="btn">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "just_stop_timer_v3_data";
+
+      // Default State (ソロプレイ・ブラインドがデフォルト)
+      const defaultState = {
+        playType: "solo", // 'solo' | 'tournament'
+        soloName: "ソロプレイヤー",
+        soundEnabled: false,
+        challengerType: "number",
+        selectedIndex: 0,
+        groupCount: 6,
+        numberNicknames: Array.from({ length: 40 }, () => ""),
+        groupNicknames: Array.from({ length: 15 }, (_, i) => `${i + 1}班`),
+        records: [], // { id, playerName, target, time, diff, signedDiff, mode, title, playType, timestamp }
+        targetSec: 10,
+        gameMode: "blind"
+      };
+
+      let state = loadState();
+
+      // Timer runtime state
+      let isRunning = false;
+      let startTime = 0;
+      let rafId = null;
+      let heartbeatInterval = null;
+      let rouletteInterval = null;
+      let audioCtx = null;
+      let lastPointerToggle = 0;
+
+      // DOM Elements
+      const elModeSoloBtn = document.getElementById("mode-solo-btn");
+      const elModeTournamentBtn = document.getElementById("mode-tournament-btn");
+      const elSoloControls = document.getElementById("solo-controls");
+      const elTournamentControls = document.getElementById("tournament-controls");
+      const elSoloNameInput = document.getElementById("solo-name-input");
+      const elRankingHeading = document.getElementById("ranking-heading");
+
+      const elSoundBtn = document.getElementById("sound-toggle-btn");
+      const elChallengerType = document.getElementById("challenger-type");
+      const elPlayerSelect = document.getElementById("player-select");
+      const elCurrentPlayerName = document.getElementById("current-player-name");
+      const elRouletteBtn = document.getElementById("roulette-btn");
+      const elTargetPreset = document.getElementById("target-preset");
+      const elCustomTarget = document.getElementById("custom-target");
+      const elTargetDisplay = document.getElementById("target-time-display");
+      const elGameMode = document.getElementById("game-mode");
+      const elTimerWrapper = document.getElementById("timer-wrapper");
+      const elTimerDisplay = document.getElementById("timer-display");
+      const elModeIndicator = document.getElementById("mode-indicator");
+      const elResultRank = document.getElementById("result-rank");
+      const elResultTitleBadge = document.getElementById("result-title-badge");
+      const elResultDiff = document.getElementById("result-diff");
+      const elActionBtn = document.getElementById("action-btn");
+      const elRankingList = document.getElementById("ranking-list");
+      const elTelopBanner = document.getElementById("telop-banner");
+
+      // Load / Save State
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredClone(defaultState),
+            ...parsed,
+            playType: "solo", // 起動時は常にソロプレイをデフォルトに
+            gameMode: "blind", // 起動時は常にブラインドをデフォルトに
+            soundEnabled: false,
+            numberNicknames: Array.isArray(parsed.numberNicknames) && parsed.numberNicknames.length === 40
+              ? parsed.numberNicknames
+              : Array.from({ length: 40 }, () => ""),
+            groupNicknames: Array.isArray(parsed.groupNicknames) && parsed.groupNicknames.length >= 15
+              ? parsed.groupNicknames
+              : Array.from({ length: 15 }, (_, i) => `${i + 1}班`),
+            records: Array.isArray(parsed.records) ? parsed.records : []
+          };
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.error("Save error:", e);
+        }
+      }
+
+      // 称号判定ロジック
+      function getAwardTitle(diff, mode) {
+        if (diff === 0) return "👑 絶対神・クロノス";
+        if (diff <= 0.02) return mode === "blind" ? "🌌 暗闇の時間神" : "⚡ ミリ秒の支配者";
+        if (diff <= 0.05) return "🎯 伝説のスナイパー";
+        if (diff <= 0.10) return "🔥 鬼の体内時計";
+        if (diff <= 0.20) return "✨ 時の魔術師";
+        if (diff <= 0.40) return "⏱️ 秒針のマスター";
+        if (diff <= 0.70) return "👍 期待のルーキー";
+        if (diff <= 1.20) return "🌱 のびしろ無限大";
+        if (diff <= 2.50) return "💦 マイペース冒険家";
+        return "🎪 エンターテイナー";
+      }
+
+      // Audio System
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      }
+
+      function playTone(freq, duration = 0.15, type = "sine", volume = 0.2) {
+        if (!state.soundEnabled) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      }
+
+      function playFanfare() {
+        if (!state.soundEnabled) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => setTimeout(() => playTone(n, 0.35, "triangle", 0.25), i * 110));
+      }
+
+      function playSoundToggleUI() {
+        if (state.soundEnabled) {
+          elSoundBtn.textContent = "🔊 音: ON";
+          elSoundBtn.classList.add("btn-sound-on");
+        } else {
+          elSoundBtn.textContent = "🔇 音: OFF";
+          elSoundBtn.classList.remove("btn-sound-on");
+        }
+      }
+
+      // Helper: Format player label
+      function getPlayerList() {
+        if (state.challengerType === "number") {
+          return Array.from({ length: 40 }, (_, i) => {
+            const nick = (state.numberNicknames[i] || "").trim();
+            return nick ? `${i + 1}番 (${nick})` : `${i + 1}番`;
+          });
+        } else {
+          return Array.from({ length: state.groupCount }, (_, i) => {
+            const nick = (state.groupNicknames[i] || "").trim();
+            return nick || `${i + 1}班`;
+          });
+        }
+      }
+
+      function updateCurrentPlayerLabel() {
+        if (state.playType === "solo") {
+          const name = (state.soloName || "").trim() || "ソロプレイヤー";
+          elCurrentPlayerName.textContent = name;
+        } else {
+          const list = getPlayerList();
+          elCurrentPlayerName.textContent = list[state.selectedIndex] || "1番";
+        }
+      }
+
+      function renderPlayerSelect() {
+        const list = getPlayerList();
+        elPlayerSelect.innerHTML = "";
+        list.forEach((label, idx) => {
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = label;
+          elPlayerSelect.appendChild(opt);
+        });
+        if (state.selectedIndex >= list.length) state.selectedIndex = 0;
+        elPlayerSelect.value = state.selectedIndex;
+        updateCurrentPlayerLabel();
+      }
+
+      function getModeLabel(mode) {
+        switch (mode) {
+          case "blind": return "ブラインドモード（途中で非表示！）";
+          case "fake": return "フェイクモード（数字が暴走！）";
+          case "pressure": return "プレッシャーモード（心拍演出！）";
+          default: return "ノーマルモード（常時表示）";
+        }
+      }
+
+      function updatePlayTypeUI() {
+        if (state.playType === "solo") {
+          elModeSoloBtn.classList.add("active-solo");
+          elModeTournamentBtn.classList.remove("active-tournament");
+          elSoloControls.style.display = "flex";
+          elTournamentControls.style.display = "none";
+          elRankingHeading.textContent = "🏆 ソロ記録・ランキング";
+        } else {
+          elModeSoloBtn.classList.remove("active-solo");
+          elModeTournamentBtn.classList.add("active-tournament");
+          elSoloControls.style.display = "none";
+          elTournamentControls.style.display = "flex";
+          elRankingHeading.textContent = "🏆 大会ランキング";
+        }
+        updateCurrentPlayerLabel();
+        renderRanking();
+      }
+
+      function updateTargetUI() {
+        elTargetDisplay.textContent = `${state.targetSec.toFixed(2)} 秒`;
+      }
+
+      // Ranking Render
+      function renderRanking() {
+        elRankingList.innerHTML = "";
+        const filtered = state.records.filter((r) => (r.playType || "tournament") === state.playType);
+        if (filtered.length === 0) {
+          elRankingList.innerHTML = `<li style="color:var(--text-secondary); text-align:center; padding:24px;">まだ記録がありません</li>`;
+          return;
+        }
+
+        const sorted = [...filtered].sort((a, b) => a.diff - b.diff || a.timestamp - b.timestamp);
+        sorted.forEach((rec, index) => {
+          const li = document.createElement("li");
+          li.className = "ranking-item";
+          if (index === 0) li.classList.add("top-1");
+          else if (index === 1) li.classList.add("top-2");
+          else if (index === 2) li.classList.add("top-3");
+
+          const sign = rec.signedDiff >= 0 ? "+" : "";
+          const title = rec.title || getAwardTitle(rec.diff, rec.mode);
+          li.innerHTML = `
+            <div class="rank-badge">${index + 1}</div>
+            <div class="rank-info">
+              <div class="rank-name">${escapeHtml(rec.playerName)}</div>
+              <div class="rank-title-tag">${escapeHtml(title)}</div>
+              <div class="rank-meta">目標 ${rec.target.toFixed(2)}s / ${rec.mode}</div>
+            </div>
+            <div class="rank-score">
+              <div class="rank-diff">${rec.diff.toFixed(2)}s差</div>
+              <div class="rank-time">${rec.time.toFixed(2)}s (${sign}${rec.signedDiff.toFixed(2)})</div>
+            </div>
+            <button class="delete-item-btn" title="この記録を削除" data-id="${rec.id}">✕</button>
+          `;
+          elRankingList.appendChild(li);
+        });
+
+        elRankingList.querySelectorAll(".delete-item-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            state.records = state.records.filter((r) => r.id !== id);
+            saveState();
+            renderRanking();
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // Timer Logic (二重反応防止付き)
+      function toggleTimer() {
+        const now = performance.now();
+        if (now - lastPointerToggle < 120) return;
+        lastPointerToggle = now;
+        if (isRunning) stopTimer();
+        else startTimer();
+      }
+
+      function startTimer() {
+        if (isRunning) return;
+        if (rouletteInterval) {
+          clearInterval(rouletteInterval);
+          rouletteInterval = null;
+        }
+        isRunning = true;
+        startTime = performance.now();
+        elActionBtn.textContent = "ストップ！";
+        elActionBtn.classList.remove("btn-primary");
+        elActionBtn.classList.add("btn-danger");
+        elTimerWrapper.classList.add("running");
+        elTimerWrapper.classList.remove("blind-active");
+        elResultRank.textContent = "計測中… 狙って止めろ！";
+        elResultRank.style.color = "#f8fafc";
+        elResultTitleBadge.style.display = "none";
+        elResultDiff.textContent = "";
+
+        playTone(660, 0.12, "sine", 0.2);
+
+        if (state.gameMode === "pressure") {
+          heartbeatInterval = setInterval(() => {
+            if (!isRunning) return;
+            playTone(90, 0.08, "sine", 0.3);
+            setTimeout(() => { if (isRunning) playTone(75, 0.1, "sine", 0.22); }, 140);
+          }, 650);
+        }
+
+        const tick = (now) => {
+          if (!isRunning) return;
+          const elapsed = (now - startTime) / 1000;
+
+          if (state.gameMode === "blind") {
+            const hideAt = Math.min(3, state.targetSec * 0.4);
+            if (elapsed >= hideAt) {
+              elTimerDisplay.textContent = "??.??";
+              elTimerWrapper.classList.add("blind-active");
+            } else {
+              elTimerDisplay.textContent = elapsed.toFixed(2);
+            }
+          } else if (state.gameMode === "fake") {
+            const fakeElapsed = elapsed + (Math.sin(elapsed * 9) * 1.4) + (Math.random() - 0.5) * 0.8;
+            elTimerDisplay.textContent = Math.max(0, fakeElapsed).toFixed(2);
+          } else {
+            elTimerDisplay.textContent = elapsed.toFixed(2);
+          }
+
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function stopTimer() {
+        if (!isRunning) return;
+        isRunning = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        if (heartbeatInterval) clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+
+        const elapsed = (performance.now() - startTime) / 1000;
+        const target = state.targetSec;
+        const signedDiff = elapsed - target;
+        const diff = Math.abs(signedDiff);
+        const title = getAwardTitle(diff, state.gameMode);
+
+        elTimerDisplay.textContent = elapsed.toFixed(2);
+        elTimerWrapper.classList.remove("running", "blind-active");
+        elActionBtn.textContent = "スタート";
+        elActionBtn.classList.remove("btn-danger");
+        elActionBtn.classList.add("btn-primary");
+
+        // Evaluate
+        let rankText = "";
+        let color = "#f8fafc";
+        if (diff <= 0.02) {
+          rankText = "🎉 PERFECT!! 神のストップ！！";
+          color = "#fbbf24";
+          playFanfare();
+          fireConfetti(180);
+          showTelop("PERFECT!! 神ワザ！！");
+        } else if (diff <= 0.1) {
+          rankText = "🔥 EXCELLENT!! 凄すぎる！";
+          color = "#10b981";
+          playFanfare();
+          fireConfetti(90);
+        } else if (diff <= 0.3) {
+          rankText = "✨ GREAT! かなり近い！";
+          color = "#38bdf8";
+          playTone(784, 0.2, "triangle", 0.25);
+        } else if (diff <= 0.8) {
+          rankText = "👍 GOOD! まずまず！";
+          color = "#cbd5e1";
+          playTone(523, 0.15, "sine", 0.2);
+        } else {
+          rankText = "💦 もう少し！ドンマイ！";
+          color = "#ef4444";
+          playTone(220, 0.25, "sawtooth", 0.15);
+        }
+
+        elResultRank.textContent = rankText;
+        elResultRank.style.color = color;
+        elResultTitleBadge.textContent = `称号獲得: ${title}`;
+        elResultTitleBadge.style.display = "inline-block";
+        const sign = signedDiff >= 0 ? "+" : "";
+        elResultDiff.textContent = `記録: ${elapsed.toFixed(2)}秒 / 誤差: ${diff.toFixed(2)}秒 (${sign}${signedDiff.toFixed(2)}秒)`;
+
+        // Save Record
+        const playerName = state.playType === "solo"
+          ? ((state.soloName || "").trim() || "ソロプレイヤー")
+          : (getPlayerList()[state.selectedIndex] || "1番");
+
+        state.records.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          playerName,
+          target,
+          time: elapsed,
+          diff,
+          signedDiff,
+          mode: state.gameMode,
+          title,
+          playType: state.playType,
+          timestamp: Date.now()
+        });
+        saveState();
+        renderRanking();
+      }
+
+      // Telop
+      let telopTimeout = null;
+      function showTelop(text) {
+        elTelopBanner.textContent = text;
+        elTelopBanner.classList.add("show");
+        if (telopTimeout) clearTimeout(telopTimeout);
+        telopTimeout = setTimeout(() => elTelopBanner.classList.remove("show"), 2200);
+      }
+
+      // Confetti
+      const canvas = document.getElementById("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      let particles = [];
+      let confettiAnimId = null;
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      function fireConfetti(count = 120) {
+        const colors = ["#fbbf24", "#38bdf8", "#10b981", "#a855f7", "#ef4444", "#ffffff"];
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: -20 - Math.random() * 100,
+            vx: (Math.random() - 0.5) * 8,
+            vy: Math.random() * 5 + 3,
+            size: Math.random() * 8 + 4,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * 360,
+            rotSpeed: (Math.random() - 0.5) * 12
+          });
+        }
+        if (!confettiAnimId) animateConfetti();
+      }
+
+      function animateConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.1;
+          p.rot += p.rotSpeed;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          ctx.restore();
+        });
+        particles = particles.filter((p) => p.y < canvas.height + 40);
+        if (particles.length > 0) confettiAnimId = requestAnimationFrame(animateConfetti);
+        else { confettiAnimId = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+      }
+
+      // Event Listeners: ソロ / 大会モード切替 (どちらもブラインドをデフォルトに)
+      elModeSoloBtn.addEventListener("click", () => {
+        if (isRunning) stopTimer();
+        state.playType = "solo";
+        state.gameMode = "blind";
+        elGameMode.value = "blind";
+        elModeIndicator.textContent = getModeLabel("blind");
+        updatePlayTypeUI();
+        saveState();
+      });
+
+      elModeTournamentBtn.addEventListener("click", () => {
+        if (isRunning) stopTimer();
+        state.playType = "tournament";
+        state.gameMode = "blind";
+        elGameMode.value = "blind";
+        elModeIndicator.textContent = getModeLabel("blind");
+        updatePlayTypeUI();
+        showTelop("🏆 大会モード開始！\nブラインド(途中で消える)!");
+        saveState();
+      });
+
+      elSoloNameInput.addEventListener("input", () => {
+        state.soloName = elSoloNameInput.value;
+        updateCurrentPlayerLabel();
+        saveState();
+      });
+
+      elSoundBtn.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        playSoundToggleUI();
+        if (state.soundEnabled) playTone(523.25, 0.1, "sine", 0.2);
+        saveState();
+      });
+
+      elChallengerType.addEventListener("change", () => {
+        state.challengerType = elChallengerType.value;
+        state.selectedIndex = 0;
+        renderPlayerSelect();
+        saveState();
+      });
+
+      elPlayerSelect.addEventListener("change", () => {
+        state.selectedIndex = Number(elPlayerSelect.value);
+        updateCurrentPlayerLabel();
+        saveState();
+      });
+
+      elRouletteBtn.addEventListener("click", () => {
+        if (isRunning) return;
+        const list = getPlayerList();
+        if (list.length === 0) return;
+        if (rouletteInterval) clearInterval(rouletteInterval);
+        let ticks = 0;
+        const maxTicks = 18;
+        rouletteInterval = setInterval(() => {
+          const rand = Math.floor(Math.random() * list.length);
+          state.selectedIndex = rand;
+          elPlayerSelect.value = rand;
+          updateCurrentPlayerLabel();
+          playTone(400 + ticks * 25, 0.04, "sine", 0.1);
+          ticks++;
+          if (ticks >= maxTicks) {
+            clearInterval(rouletteInterval);
+            rouletteInterval = null;
+            playTone(880, 0.2, "triangle", 0.25);
+            showTelop(`次の挑戦者：${list[rand]}！`);
+            saveState();
+          }
+        }, 70);
+      });
+
+      elTargetPreset.addEventListener("change", () => {
+        if (elTargetPreset.value === "custom") {
+          elCustomTarget.style.display = "inline-block";
+          state.targetSec = Math.max(1, Number(elCustomTarget.value) || 10);
+        } else {
+          elCustomTarget.style.display = "none";
+          state.targetSec = Number(elTargetPreset.value);
+        }
+        updateTargetUI();
+        saveState();
+      });
+
+      elCustomTarget.addEventListener("input", () => {
+        const val = Number(elCustomTarget.value);
+        if (val > 0) {
+          state.targetSec = val;
+          updateTargetUI();
+          saveState();
+        }
+      });
+
+      elGameMode.addEventListener("change", () => {
+        state.gameMode = elGameMode.value;
+        elModeIndicator.textContent = getModeLabel(state.gameMode);
+        saveState();
+      });
+
+      // Touch & Click Events (Chromebook対応: pointerdownで即反応)
+      elActionBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        toggleTimer();
+      });
+
+      elTimerWrapper.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        toggleTimer();
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", (e) => {
+        const tag = (e.target.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if (document.querySelector(".modal-overlay.open")) return;
+        if (e.code === "Space" || e.code === "Enter") {
+          e.preventDefault();
+          toggleTimer();
+        }
+      });
+
+      // Telop buttons
+      document.querySelectorAll(".telop-btn").forEach((btn) => {
+        btn.addEventListener("click", () => showTelop(btn.getAttribute("data-telop")));
+      });
+
+      // Clear Records
+      document.getElementById("clear-records-btn").addEventListener("click", () => {
+        const currentList = state.records.filter((r) => (r.playType || "tournament") === state.playType);
+        if (currentList.length === 0) return;
+        const label = state.playType === "solo" ? "ソロ" : "大会";
+        if (confirm(`${label}の記録をすべて削除してもよろしいですか？`)) {
+          state.records = state.records.filter((r) => (r.playType || "tournament") !== state.playType);
+          saveState();
+          renderRanking();
+        }
+      });
+
+      // Export / Import JSON
+      document.getElementById("export-btn").addEventListener("click", () => {
+        const dataStr = JSON.stringify(state, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const date = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `just_stop_timer_${date}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      const importFileInput = document.getElementById("import-file-input");
+      document.getElementById("import-btn").addEventListener("click", () => importFileInput.click());
+
+      importFileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (!imported || typeof imported !== "object") throw new Error("Invalid JSON");
+            state = {
+              ...structuredClone(defaultState),
+              ...imported,
+              soundEnabled: false
+            };
+            saveState();
+            initUI();
+            alert("記録を読み込みました！");
+          } catch {
+            alert("JSONファイルの読み込みに失敗しました。正しい保存ファイルを選択してください。");
+          }
+          importFileInput.value = "";
+        };
+        reader.readAsText(file);
+      });
+
+      // Players Modal
+      const playersModal = document.getElementById("players-modal");
+      const numGrid = document.getElementById("number-inputs-grid");
+      const grpGrid = document.getElementById("group-inputs-grid");
+      const grpCountInput = document.getElementById("group-count-input");
+      const bulkArea = document.getElementById("bulk-input-area");
+
+      function openPlayersModal() {
+        grpCountInput.value = state.groupCount;
+        numGrid.innerHTML = "";
+        for (let i = 0; i < 40; i++) {
+          const row = document.createElement("div");
+          row.className = "player-input-row";
+          row.innerHTML = `<span>${i + 1}番</span><input type="text" data-num-idx="${i}" placeholder="ニックネーム" value="${escapeHtml(state.numberNicknames[i] || "")}" />`;
+          numGrid.appendChild(row);
+        }
+
+        grpGrid.innerHTML = "";
+        for (let i = 0; i < 15; i++) {
+          const row = document.createElement("div");
+          row.className = "player-input-row";
+          row.innerHTML = `<span>${i + 1}</span><input type="text" data-grp-idx="${i}" placeholder="${i + 1}班" value="${escapeHtml(state.groupNicknames[i] || "")}" />`;
+          grpGrid.appendChild(row);
+        }
+        playersModal.classList.add("open");
+      }
+
+      document.getElementById("open-players-btn").addEventListener("click", openPlayersModal);
+      document.getElementById("close-players-btn").addEventListener("click", () => playersModal.classList.remove("open"));
+      document.getElementById("bulk-toggle-btn").addEventListener("click", () => {
+        bulkArea.style.display = bulkArea.style.display === "none" ? "flex" : "none";
+      });
+      document.getElementById("apply-bulk-btn").addEventListener("click", () => {
+        const lines = document.getElementById("bulk-textarea").value.split(/\r?\n/);
+        const inputs = numGrid.querySelectorAll("input[data-num-idx]");
+        lines.forEach((line, i) => { if (i < inputs.length) inputs[i].value = line.trim(); });
+      });
+      document.getElementById("save-players-btn").addEventListener("click", () => {
+        state.groupCount = Math.min(15, Math.max(2, Number(grpCountInput.value) || 6));
+        numGrid.querySelectorAll("input[data-num-idx]").forEach((inp) => {
+          state.numberNicknames[Number(inp.getAttribute("data-num-idx"))] = inp.value.trim();
+        });
+        grpGrid.querySelectorAll("input[data-grp-idx]").forEach((inp) => {
+          state.groupNicknames[Number(inp.getAttribute("data-grp-idx"))] = inp.value.trim();
+        });
+        saveState();
+        renderPlayerSelect();
+        playersModal.classList.remove("open");
+      });
+
+      // Ceremony Modal
+      const ceremonyModal = document.getElementById("ceremony-modal");
+      const podiumContainer = document.getElementById("podium-container");
+
+      document.getElementById("ceremony-btn").addEventListener("click", () => {
+        const filtered = state.records.filter((r) => (r.playType || "tournament") === state.playType);
+        const sorted = [...filtered].sort((a, b) => a.diff - b.diff || a.timestamp - b.timestamp);
+        if (sorted.length === 0) {
+          podiumContainer.innerHTML = `<div style="color:var(--text-secondary);">まだ記録がありません。まずはゲームに挑戦しましょう！</div>`;
+        } else {
+          const top = sorted.slice(0, 3);
+          const order = [top[1], top[0], top[2]];
+          podiumContainer.innerHTML = order
+            .map((rec, i) => {
+              if (!rec) return "";
+              const rank = i === 0 ? 2 : i === 1 ? 1 : 3;
+              const title = rec.title || getAwardTitle(rec.diff, rec.mode);
+              return `
+                <div class="podium-step podium-${rank}">
+                  <div class="podium-name">${escapeHtml(rec.playerName)}</div>
+                  <div class="podium-title">${escapeHtml(title)}</div>
+                  <div class="podium-diff">${rec.diff.toFixed(2)}s差</div>
+                  <div class="podium-bar">${rank}</div>
+                </div>
+              `;
+            })
+            .join("");
+          fireConfetti(160);
+          playFanfare();
+        }
+        ceremonyModal.classList.add("open");
+      });
+
+      document.getElementById("ceremony-confetti-btn").addEventListener("click", () => {
+        fireConfetti(160);
+        playFanfare();
+      });
+      document.getElementById("close-ceremony-btn").addEventListener("click", () => ceremonyModal.classList.remove("open"));
+      document.getElementById("close-ceremony-btn-2").addEventListener("click", () => ceremonyModal.classList.remove("open"));
+
+      // Init UI
+      function initUI() {
+        playSoundToggleUI();
+        elSoloNameInput.value = state.soloName === "ソロプレイヤー" ? "" : state.soloName;
+        elChallengerType.value = state.challengerType;
+        elGameMode.value = state.gameMode;
+        elModeIndicator.textContent = getModeLabel(state.gameMode);
+        const presetValues = ["5", "7", "10", "15", "20"];
+        if (presetValues.includes(String(state.targetSec))) {
+          elTargetPreset.value = String(state.targetSec);
+          elCustomTarget.style.display = "none";
+        } else {
+          elTargetPreset.value = "custom";
+          elCustomTarget.style.display = "inline-block";
+          elCustomTarget.value = state.targetSec;
+        }
+        updateTargetUI();
+        renderPlayerSelect();
+        updatePlayTypeUI();
+      }
+
+      initUI();
+    })();
+  </script>
+</body>
+</html>
